@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ortho Film Room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical, quiet, a reading room after hours
+   IDEA: a PACS reading station: the film is lit, everything else recedes
+   PICTURE: the radiograph itself, large, with annotation overlays
+   COLOUR and TYPE: one dark palette in both themes; annotation yellow, teal correct, coral miss; IBM Plex Sans
+   LAYOUT: thin top bar, viewer first, answer controls under it, panels for decks and import */
+:root{color-scheme:dark;--bg:#0e1113;--panel:#171b1e;--line:#262c30;--ink:#e8ece9;--mute:#9aa4a0;--film:#000;--ann:#f5d90a;--ok:#36d1b0;--bad:#ff6b6b;--hard:#f0a24a}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--ann)}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:10px max(3vw,14px);border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.01em}
+header h1 span{color:var(--ann)}
+nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+nav a{color:var(--mute);text-decoration:none;padding:10px 14px;border-radius:8px;font-weight:500;min-height:44px;display:inline-flex;align-items:center}
+nav a[aria-current=page]{color:var(--ink);background:#22282c}
+main{max-width:1240px;margin:0 auto;padding:16px max(3vw,14px) 48px}
+.view{display:none}.view.on{display:block}
+h2{font-size:32px;line-height:1.05;margin:8px 0 12px;text-wrap:balance}
+h3{font-size:20px;margin:24px 0 8px}
+p{max-width:70ch}
+.mute{color:var(--mute)}
+.small{font-size:13px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:#20262a;cursor:pointer;font-weight:600}
+button:hover{background:#283035}
+button:focus-visible,select:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--ann);outline-offset:2px}
+button.pri{background:var(--ann);color:#111;border-color:var(--ann)}
+button:disabled{opacity:.45;cursor:default}
+select,input[type=number]{min-height:44px;font-size:16px;background:#20262a;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.counts{display:flex;gap:14px;font-size:14px;color:var(--mute);margin-left:auto}
+.counts b{color:var(--ink);font-variant-numeric:tabular-nums}
+.stage{position:relative;margin-top:12px;height:clamp(320px,64vh,780px);background:var(--film);border-radius:14px;border:1px solid var(--line);overflow:auto;display:flex;touch-action:none;cursor:crosshair}
+.fig{position:relative;margin:auto;flex:none}
+.fig img{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.empty{margin:auto;text-align:center;padding:24px;color:var(--mute);max-width:46ch}
+.tools{position:sticky;display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.tools button{min-width:44px;padding:6px 10px;font-weight:500}
+.tools label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.tools input[type=range]{width:110px;accent-color:var(--ann)}
+.stem{margin:10px 0 0;font-size:17px}
+.answer{margin-top:12px;display:flex;gap:10px;flex-wrap:wrap}
+.answer button{flex:1 1 160px;min-height:52px;font-size:17px}
+.verdict{margin-top:14px;padding:14px 16px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.verdict .head{font-size:20px;font-weight:700}
+.verdict .ok{color:var(--ok)}.verdict .bad{color:var(--bad)}.verdict .hd{color:var(--hard)}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tag{font-size:13px;padding:3px 10px;border-radius:99px;background:#22282c;color:var(--mute)}
+.dx{font-size:24px;font-weight:700;line-height:1.2}
+.findings{white-space:pre-wrap;margin:6px 0 0}
+.grades{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.grades button{display:flex;flex-direction:column;align-items:center;line-height:1.2;padding:8px 4px}
+.grades small{font-weight:400;color:var(--mute);font-size:13px;white-space:nowrap}
+.grades button.sug{border-color:var(--ann);box-shadow:inset 0 0 0 1px var(--ann)}
+.keys{margin-top:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-top:14px}
+.drop{border:2px dashed #3a4247;border-radius:14px;padding:28px 18px;text-align:center;margin-top:10px}
+.drop.over{border-color:var(--ann);background:#1d2125}
+.prog{height:10px;background:#22282c;border-radius:99px;overflow:hidden;margin-top:12px;display:none}
+.prog i{display:block;height:100%;width:0;background:var(--ann);transition:width .2s}
+.log{font-size:14px;color:var(--mute);margin-top:8px;min-height:1.5em}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-weight:500;font-size:13px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.meter{height:8px;background:#22282c;border-radius:99px;overflow:hidden;min-width:60px}
+.meter i{display:block;height:100%;background:var(--ok)}
+ol.steps{padding-left:22px}ol.steps li{margin:6px 0}
+code{background:#22282c;padding:1px 6px;border-radius:6px;font-size:14px;overflow-wrap:anywhere}
+pre{background:#22282c;padding:12px;border-radius:10px;overflow-x:auto;font-size:14px}
+textarea{width:100%;min-height:90px;background:#20262a;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:14px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+.warn{color:var(--hard)}
+.series{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.series button,.chips button{font-weight:500}
+.series button[aria-pressed=true],.chips button[aria-pressed=true]{background:var(--ann);color:#111;border-color:var(--ann)}
+.slicebar{display:flex;gap:8px;align-items:center;margin-top:8px}
+.slicebar input{flex:1;accent-color:var(--ann);min-height:44px}
+.slicebar span{font-size:14px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums;min-width:8.5em;text-align:right}
+.chips{display:flex;gap:8px;flex-wrap:wrap;flex:1 1 100%}
+.chips button{flex:1 1 140px}
+.flist{list-style:none;padding:0;margin:10px 0 0}
+.flist li{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+.flist .lab{flex:1 1 220px;font-weight:600}
+.flist button{min-height:36px;padding:4px 10px;font-weight:500;font-size:14px}
+.flist .st{font-size:14px;white-space:nowrap}
+@media(max-width:600px){h2{font-size:26px}.counts{margin-left:0;width:100%}.grades{grid-template-columns:repeat(2,minmax(0,1fr))}.keys{display:none}.stage{height:58vh}}
+@media(prefers-reduced-motion:reduce){.prog i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Ortho <span>Film Room</span></h1>
+  <nav>
+    <a href="#study" data-v="study">Study</a>
+    <a href="#decks" data-v="decks">Decks &amp; progress</a>
+    <a href="#import" data-v="import">Add images</a>
+  </nav>
+</header>
+<main>
+<section class="view" id="v-study">
+  <div class="bar">
+    <select id="deckSel" aria-label="Deck"></select>
+    <div class="counts"><span>New <b id="cNew">0</b></span><span>Due <b id="cDue">0</b></span><span>This session <b id="cDone">0</b></span></div>
+  </div>
+  <div class="series" id="seriesTabs" hidden></div>
+  <div class="stage" id="stage"><div class="empty" id="emptyMsg">No cards yet. Go to <a href="#import">Add images</a> to load the FracAtlas dataset or your own cases.</div></div>
+  <div class="slicebar" id="sliceBar" hidden><button id="sPrev" aria-label="Previous slice">‹</button><input type="range" id="sliceR" min="0" max="0" value="0" aria-label="Slice"><button id="sNext" aria-label="Next slice">›</button><span id="sliceL"></span></div>
+  <div class="tools" id="tools" hidden>
+    <button id="zOut" aria-label="Zoom out">−</button><button id="zIn" aria-label="Zoom in">+</button><button id="zFit">Fit</button>
+    <label>Brightness <input type="range" id="bri" min="40" max="200" value="100"></label>
+    <label>Contrast <input type="range" id="con" min="40" max="300" value="100"></label>
+    <button id="inv">Invert</button><button id="clrMark">Clear marks</button>
+  </div>
+  <p class="stem" id="stem" hidden></p>
+  <div id="front" class="answer" hidden></div>
+  <div id="back" hidden>
+    <div class="verdict" id="verdict"></div>
+    <div class="grades" id="grades"></div>
+  </div>
+  <p class="keys small mute" id="keys" hidden></p>
+</section>
+
+<section class="view" id="v-decks">
+  <h2>Decks and progress</h2>
+  <div class="card">
+    <table class="stack"><thead><tr><th>Deck</th><th class="n">Cards</th><th class="n">Unseen</th><th class="n">Due now</th><th class="n">Reviews</th><th>Accuracy</th></tr></thead><tbody id="statBody"></tbody></table>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h3 style="margin-top:0">Settings</h3>
+      <label class="bar">New cards per day <input type="number" id="newPerDay" min="0" max="500" style="width:100px"></label>
+      <p class="small mute">Reviews of cards you have already seen are never capped.</p>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Back up progress</h3>
+      <p class="small mute">Progress and images are kept in this browser only. Copy your progress to keep it safe or move it to another device (the images need importing there too).</p>
+      <div class="bar"><button id="copyProg">Copy progress</button><button id="restoreProg">Restore from pasted text</button></div>
+      <textarea id="progText" aria-label="Progress backup text" placeholder="Paste a backup here, then press Restore"></textarea>
+      <p class="log" id="progLog"></p>
+    </div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Remove a deck</h3>
+    <div class="bar"><select id="delSel" aria-label="Deck to remove"></select><button id="delDeck">Remove deck and its progress</button><button id="resetDeck">Reset progress only</button></div>
+    <p class="log" id="delLog"></p>
+  </div>
+</section>
+
+<section class="view" id="v-import">
+  <h2>Add images</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3 style="margin-top:0">FracAtlas: fracture detection and localisation</h3>
+      <p class="small mute">4,083 hand, leg, hip and shoulder radiographs, 717 of them fractured, with each fracture outlined by radiologists and an orthopaedic surgeon. Free under CC BY 2.5 (Abedeen et al., <i>Scientific Data</i> 2023).</p>
+      <ol class="steps">
+        <li>Download the zip from <a href="https://figshare.com/articles/dataset/The_dataset/22363012" target="_blank" rel="noopener">Figshare</a> (about 300 MB). You don't need to unzip it.</li>
+        <li>Choose how many normal films to mix in with the fractures.</li>
+        <li>Drop the zip below. Everything is processed in your browser; nothing is uploaded.</li>
+      </ol>
+      <label class="bar">Normal films <select id="normRatio">
+        <option value="0">None (fractures only)</option>
+        <option value="0.5">Half as many as fractures</option>
+        <option value="1" selected>One per fracture (about 1,430 cards)</option>
+        <option value="2">Two per fracture</option>
+        <option value="all">All of them (4,083 cards)</option>
+      </select></label>
+      <div class="drop" id="dropFA">Drop <code>FracAtlas.zip</code> here, or <button id="pickFA">choose the file</button>
+        <input type="file" id="fileFA" accept=".zip" hidden></div>
+      <div class="prog" id="progFA"><i></i></div>
+      <p class="log" id="logFA"></p>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Your own cases: name the diagnosis</h3>
+      <p class="small mute">For teaching files, MedPix cases, or films from your own conference. Make a zip (or select files together) containing the images and a <code>cards.csv</code>:</p>
+      <pre>image,diagnosis,findings,region,stem,source
+lisfranc1.jpg,Lisfranc injury,"Widening between 1st and 2nd metatarsal bases",Foot,"24F, twisted foot",https://...
+scfe_ap.png,Slipped capital femoral epiphysis,"Klein line misses the epiphysis",Hip,"13M, knee pain",</pre>
+      <p class="small mute">Only <code>image</code> and <code>diagnosis</code> are required. The deck takes the zip's name. Check the licence of any images before sharing them.</p>
+      <div class="drop" id="dropDX">Drop a zip or files here, or <button id="pickDX">choose files</button>
+        <input type="file" id="fileDX" accept=".zip,.csv,image/*" multiple hidden></div>
+      <div class="prog" id="progDX"><i></i></div>
+      <p class="log" id="logDX"></p>
+    </div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Knee MRI decks</h3>
+    <p class="small mute">MRI datasets come as research files, so a short Python script on your own computer turns them into decks for this app. It supports two datasets:</p>
+    <ul class="small">
+      <li><b>fastMRI+ knee</b>: "find the lesion" cards. Coronal PD and PD fat-sat studies, with boxes from an MSK radiologist across 22 finding types (meniscal tears, ACL and collateral sprains, contusions, cartilage defects, effusions). Get the knee images from <a href="https://fastmri.org/dataset/" target="_blank" rel="noopener">fastmri.org</a> after signing NYU's data sharing agreement; the script fetches the fastMRI+ labels itself.</li>
+      <li><b>MRNet</b>: "ACL tear? meniscal tear? other?" cards, with sagittal, coronal and axial series. Register and download from <a href="https://aimi.stanford.edu/datasets/mrnet-knee-mris" target="_blank" rel="noopener">Stanford AIMI</a>. Labels come from the clinical report, so there are no boxes.</li>
+    </ul>
+    <ol class="steps small">
+      <li>Copy the script and save it as <code>mri_to_deck.py</code>. <button id="copyScript">Copy script</button> <span class="log" id="scriptLog" style="display:inline"></span></li>
+      <li>Install what it needs: <code>pip install numpy pillow h5py</code></li>
+      <li>Run it on the folder you downloaded:<br><code>python mri_to_deck.py fastmri --data path/to/knee_multicoil_val --out decks</code><br><code>python mri_to_deck.py mrnet --data path/to/MRNet-v1.0 --out decks</code><br>It takes 300 studies by default (<code>--limit 0</code> for all) and writes zips of up to 250 MB.</li>
+      <li>Drop the zips here. Parts of the same deck merge.</li>
+    </ol>
+    <div class="drop" id="dropMR">Drop deck zips here, or <button id="pickMR">choose files</button>
+      <input type="file" id="fileMR" accept=".zip" multiple hidden></div>
+    <div class="prog" id="progMR"><i></i></div>
+    <p class="log" id="logMR"></p>
+    <textarea id="scriptText" aria-label="Converter script" readonly hidden></textarea>
+  </div>
+  <p class="small mute" id="storeNote"></p>
+</section>
+</main>
+
+<script type="text/plain" id="convSrc">
+#!/usr/bin/env python3
+"""
+mri_to_deck.py - turn public knee MRI datasets into decks for Ortho Film Room.
+
+Run on your own computer, after downloading the dataset (it needs no internet
+otherwise, apart from fetching the fastMRI+ label files the first time).
+
+  pip install numpy pillow h5py
+
+  # fastMRI knee + fastMRI+ expert boxes ("find the lesion" cards)
+  python mri_to_deck.py fastmri --data /path/to/knee_multicoil_train /path/to/knee_multicoil_val --out decks
+
+  # MRNet ("ACL tear? meniscal tear? other?" cards, 3 planes)
+  python mri_to_deck.py mrnet --data /path/to/MRNet-v1.0 --out decks
+
+Options:
+  --limit N      studies to include (default 300; 0 = all)
+  --part-mb MB   start a new zip when a part reaches this size (default 250)
+  --seed S       random seed for which studies are picked (default 7)
+
+Each zip it writes can be dropped into the app's "MRI decks" box. Drop all the
+parts of a deck together, or one at a time; they merge into one deck.
+"""
+import argparse, csv, glob, io, json, os, random, sys, urllib.request, zipfile
+from collections import defaultdict
+
+try:
+    import numpy as np
+    from PIL import Image
+except ImportError:
+    sys.exit("Needs numpy and Pillow:  pip install numpy pillow h5py")
+
+FASTMRI_PLUS = "https://raw.githubusercontent.com/microsoft/fastmri-plus/main/Annotations/"
+
+
+def to_jpeg(arr2d, lo, hi, quality=88):
+    a = np.clip((arr2d.astype(np.float32) - lo) / max(hi - lo, 1e-6), 0, 1)
+    b = io.BytesIO()
+    Image.fromarray((a * 255).astype(np.uint8)).save(b, "JPEG", quality=quality)
+    return b.getvalue()
+
+
+def window(vol):
+    v = vol[np.isfinite(vol)]
+    return float(np.percentile(v, 0.5)), float(np.percentile(v, 99.7))
+
+
+class DeckWriter:
+    """Writes studies into one or more zip parts, each with its own deck.json."""
+
+    def __init__(self, out, slug, meta, part_mb):
+        os.makedirs(out, exist_ok=True)
+        self.out, self.slug, self.meta, self.limit = out, slug, meta, part_mb * 2**20
+        self.part, self.zip, self.studies, self.size, self.paths = 0, None, [], 0, []
+
+    def _open(self):
+        self.part += 1
+        path = os.path.join(self.out, f"{self.slug}-part{self.part}.zip")
+        self.zip = zipfile.ZipFile(path, "w", zipfile.ZIP_STORED)
+        self.paths.append(path)
+        self.studies, self.size = [], 0
+
+    def _close(self):
+        if self.zip:
+            self.zip.writestr("deck.json", json.dumps(dict(self.meta, format="ofr-mr-1", studies=self.studies)))
+            self.zip.close()
+            self.zip = None
+
+    def add(self, study, series_images):
+        """study: dict without slice paths; series_images: list of (name, [jpeg bytes], w, h)."""
+        if self.zip is None or self.size > self.limit:
+            self._close()
+            self._open()
+        series = []
+        for si, (name, jpgs, w, h) in enumerate(series_images):
+            paths = []
+            for i, data in enumerate(jpgs):
+                p = f"{study['id']}/s{si}_{i:03d}.jpg"
+                self.zip.writestr(p, data)
+                self.size += len(data)
+                paths.append(p)
+            series.append({"name": name, "w": w, "h": h, "slices": paths})
+        self.studies.append(dict(study, series=series))
+
+    def finish(self):
+        self._close()
+        return self.paths
+
+
+def fetch_labels(path, name):
+    local = os.path.join(path, name) if path else None
+    if local and os.path.exists(local):
+        return open(local, newline="").read()
+    print(f"Fetching {name} from the fastMRI+ GitHub repo...")
+    with urllib.request.urlopen(FASTMRI_PLUS + name, timeout=60) as r:
+        return r.read().decode()
+
+
+def run_fastmri(a):
+    try:
+        import h5py
+    except ImportError:
+        sys.exit("fastMRI files need h5py:  pip install h5py")
+    reviewed = {r[0].strip() for r in csv.reader(io.StringIO(fetch_labels(a.labels, "knee_file_list.csv"))) if r and r[0].strip()}
+    boxes = defaultdict(list)
+    for r in csv.DictReader(io.StringIO(fetch_labels(a.labels, "knee.csv"))):
+        boxes[r["file"].strip()].append(r)
+    files = {}
+    for d in a.data:
+        for p in glob.glob(os.path.join(d, "**", "*.h5"), recursive=True):
+            stem = os.path.splitext(os.path.basename(p))[0]
+            if stem in reviewed:
+                files[stem] = p
+    if not files:
+        sys.exit("No fastMRI knee .h5 files from the fastMRI+ reviewed list were found under --data.")
+    stems = sorted(files)
+    random.Random(a.seed).shuffle(stems)
+    # keep roughly the dataset's own mix of normal and abnormal studies
+    if a.limit:
+        stems = stems[: a.limit]
+    w = DeckWriter(a.out, "fastmri-knee", {"deck": "fastMRI+ knee (coronal)", "task": "find",
+                   "credit": "fastMRI (NYU Langone) with fastMRI+ annotations (Zhao et al., Sci Data 2022). Academic use under the fastMRI data sharing agreement."}, a.part_mb)
+    done = skipped = 0
+    for stem in stems:
+        try:
+            with h5py.File(files[stem], "r") as f:
+                key = "reconstruction_rss" if "reconstruction_rss" in f else "reconstruction_esc" if "reconstruction_esc" in f else None
+                if key is None:
+                    skipped += 1  # test-set files have no reference images
+                    continue
+                vol = f[key][:][:, ::-1, :]  # fastMRI+ boxes were drawn on up/down flipped images
+                acq = f.attrs.get("acquisition", "")
+        except OSError as e:
+            print(f"  skipping {stem}: {e}")
+            skipped += 1
+            continue
+        acq = acq.decode() if isinstance(acq, bytes) else str(acq)
+        name = "Coronal PD fat-sat" if "PDFS" in acq else "Coronal PD" if acq else "Coronal"
+        lo, hi = window(vol)
+        jpgs = [to_jpeg(s, lo, hi) for s in vol]
+        bx, study_labels = [], set()
+        for r in boxes.get(stem, []):
+            label = r["label"].strip()
+            if label.lower() == "artifact":
+                continue
+            study_labels.add(label)
+            if r.get("x", "").strip() and r.get("width", "").strip():
+                bx.append({"s": 0, "i": int(r["slice"]), "x": float(r["x"]), "y": float(r["y"]),
+                           "w": float(r["width"]), "h": float(r["height"]), "l": label})
+        w.add({"id": "fastmri-" + stem, "labels": sorted(study_labels), "boxes": bx}, [(name, jpgs, vol.shape[2], vol.shape[1])])
+        done += 1
+        if done % 25 == 0:
+            print(f"  {done} studies converted")
+    paths = w.finish()
+    print(f"Done: {done} studies in {len(paths)} zip(s){f', {skipped} skipped' if skipped else ''}:")
+    for p in paths:
+        print("  " + p)
+
+
+def read_mrnet_labels(root, split, task):
+    p = os.path.join(root, f"{split}-{task}.csv")
+    if not os.path.exists(p):
+        return {}
+    return {r[0].zfill(4): r[1].strip() in ("1", "1.0") for r in csv.reader(open(p)) if len(r) >= 2}
+
+
+def run_mrnet(a):
+    root = a.data[0]
+    if not os.path.isdir(os.path.join(root, "train")) and os.path.isdir(os.path.join(root, "MRNet-v1.0")):
+        root = os.path.join(root, "MRNet-v1.0")
+    items = []
+    for split in ("train", "valid"):
+        lab = {t: read_mrnet_labels(root, split, t) for t in ("abnormal", "acl", "meniscus")}
+        for p in sorted(glob.glob(os.path.join(root, split, "sagittal", "*.npy"))):
+            sid = os.path.splitext(os.path.basename(p))[0].zfill(4)
+            if sid in lab["abnormal"]:
+                items.append((split, sid, lab["abnormal"][sid], lab["acl"].get(sid, False), lab["meniscus"].get(sid, False)))
+    if not items:
+        sys.exit("No MRNet exams found. Point --data at the folder containing train/, valid/ and the label csvs.")
+    rng = random.Random(a.seed)
+    rng.shuffle(items)
+    if a.limit and a.limit < len(items):
+        # stratify so every combination of findings is represented
+        groups = defaultdict(list)
+        for it in items:
+            groups[it[2:]].append(it)
+        picked = []
+        while len(picked) < a.limit:
+            for g in groups.values():
+                if g and len(picked) < a.limit:
+                    picked.append(g.pop())
+        items = picked
+        rng.shuffle(items)
+    w = DeckWriter(a.out, "mrnet-knee", {"deck": "MRNet knee", "task": "labels",
+                   "options": ["ACL tear", "Meniscal tear", "Other abnormality"],
+                   "credit": "MRNet, Stanford AIMI (Bien et al., PLOS Medicine 2018). Research use under Stanford's terms."}, a.part_mb)
+    for n, (split, sid, abn, acl, men) in enumerate(items, 1):
+        series = []
+        for plane in ("sagittal", "coronal", "axial"):
+            p = os.path.join(root, split, plane, sid + ".npy")
+            if not os.path.exists(p):
+                continue
+            vol = np.load(p)
+            lo, hi = window(vol)
+            series.append((plane.capitalize(), [to_jpeg(s, lo, hi) for s in vol], vol.shape[2], vol.shape[1]))
+        labels = (["ACL tear"] if acl else []) + (["Meniscal tear"] if men else []) + (["Other abnormality"] if abn and not (acl or men) else [])
+        w.add({"id": f"mrnet-{split}-{sid}", "labels": labels, "abnormal": bool(abn), "boxes": []}, series)
+        if n % 25 == 0:
+            print(f"  {n} exams converted")
+    paths = w.finish()
+    print(f"Done: {len(items)} exams in {len(paths)} zip(s):")
+    for p in paths:
+        print("  " + p)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("dataset", choices=["fastmri", "mrnet"])
+    ap.add_argument("--data", nargs="+", required=True, help="dataset folder(s)")
+    ap.add_argument("--out", default="decks")
+    ap.add_argument("--labels", help="folder holding fastMRI+ knee.csv and knee_file_list.csv (fetched from GitHub if omitted)")
+    ap.add_argument("--limit", type=int, default=300)
+    ap.add_argument("--part-mb", type=int, default=250)
+    ap.add_argument("--seed", type=int, default=7)
+    a = ap.parse_args()
+    (run_fastmri if a.dataset == "fastmri" else run_mrnet)(a)
+
+
+if __name__ == "__main__":
+    main()
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DAY = 864e5, MIN = 6e4;
+const REGIONS = ['hand','leg','hip','shoulder','mixed'];
+
+/* ---------- storage: IndexedDB with in-memory fallback ---------- */
+const mem = {cards:new Map(), images:new Map(), srs:new Map(), meta:new Map()};
+let db = null, persistent = true;
+function openDB(){
+  return new Promise(res => {
+    try{
+      const r = indexedDB.open('ortho-film-room', 1);
+      r.onupgradeneeded = () => { const d = r.result;
+        d.createObjectStore('cards',{keyPath:'id'}); d.createObjectStore('images'); d.createObjectStore('srs',{keyPath:'id'}); d.createObjectStore('meta'); };
+      r.onsuccess = () => { db = r.result; res(); };
+      r.onerror = () => { persistent = false; res(); };
+    }catch(e){ persistent = false; res(); }
+  });
+}
+const req = r => new Promise((ok, bad) => { r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
+async function get(store, key){ if(!db) return mem[store].get(key); return req(db.transaction(store).objectStore(store).get(key)); }
+async function all(store){ if(!db) return [...mem[store].values()]; return req(db.transaction(store).objectStore(store).getAll()); }
+async function putMany(store, items){ // items: [value, key?]
+  if(!db){ for(const [v,k] of items) mem[store].set(k ?? v.id, v); return; }
+  const t = db.transaction(store,'readwrite'), s = t.objectStore(store);
+  for(const [v,k] of items) k === undefined ? s.put(v) : s.put(v,k);
+  return new Promise((ok,bad) => { t.oncomplete = ok; t.onerror = () => bad(t.error); t.onabort = () => bad(t.error); });
+}
+const put = (store, v, k) => putMany(store, [[v,k]]);
+async function delMany(store, keys){
+  if(!db){ keys.forEach(k => mem[store].delete(k)); return; }
+  const t = db.transaction(store,'readwrite'), s = t.objectStore(store); keys.forEach(k => s.delete(k));
+  return new Promise(ok => { t.oncomplete = ok; });
+}
+
+/* ---------- state ---------- */
+let cards = [], srs = new Map(), settings = {newPerDay:30}, newLog = {date:'', n:0};
+let queue = [], cur = null, phase = 'front', marks = [], done = 0, verdictInfo = null;
+let zoom = 1, imgW = 0, imgH = 0, inverted = false, freshCard = true, allURLs = [];
+const mr = {si:0, zi:0, urls:[]};
+let picks = new Set();
+
+async function load(){
+  await openDB();
+  cards = await all('cards');
+  srs = new Map((await all('srs')).map(s => [s.id, s]));
+  settings = Object.assign(settings, await get('meta','settings') || {});
+  newLog = await get('meta','newLog') || newLog;
+  await loadHosted();
+  if(hostedN) $('logFA').textContent = `This site already has ${hostedN} FracAtlas films built in, so there's nothing to import here. Go to Study.`;
+  $('newPerDay').value = settings.newPerDay;
+  $('storeNote').textContent = persistent ? 'Images and progress are saved in this browser, so you only import once per device.' : 'This browser is blocking storage, so cards will be lost when you close the page.';
+  buildDeckSelect(); route();
+}
+const today = () => new Date().toDateString();
+/* FracAtlas images published alongside the app (fracatlas/ folder from build_fracatlas_site.py) */
+let hostedN = 0;
+async function loadHosted(){
+  try{
+    const r = await fetch('fracatlas/deck.json', {cache:'no-cache'});
+    if(!r.ok) return;
+    const d = await r.json();
+    if(d.format !== 'ofr-fa-1' || !Array.isArray(d.cards)) return;
+    const hosted = d.cards.filter(c => c && typeof c.f === 'string' && /^[\w.\-]+$/.test(c.f)).map(c => ({
+      id:'fa:' + (c.id || c.f), kind:'fx', deck:'FracAtlas', hosted:true, url:'fracatlas/img/' + c.f, fractured:!!c.fx, count:+c.n || 0,
+      regions:(c.r || []).map(String), views:(c.v || []).map(String), hardware:!!c.hw, multiscan:!!c.ms,
+      boxes:(c.b || []).filter(b => Array.isArray(b) && b.length === 4).map(b => b.map(Number)),
+      polys:(c.p || []).filter(Array.isArray).map(p => p.map(Number)), credit:String(d.credit || '')}));
+    const ids = new Set(hosted.map(c => c.id));
+    cards = cards.filter(c => !ids.has(c.id)).concat(hosted); // hosted copy wins over an earlier zip import
+    hostedN = hosted.length;
+  }catch(e){ /* no hosted images: zip import still works */ }
+}
+
+/* ---------- decks ---------- */
+function deckOptions(){
+  const opts = [];
+  const fa = cards.filter(c => c.kind === 'fx');
+  if(fa.length){
+    opts.push(['fa:all', `FracAtlas · all regions (${fa.length})`]);
+    for(const r of REGIONS){ const n = fa.filter(c => c.regions.includes(r)).length; if(n) opts.push(['fa:'+r, `FracAtlas · ${r} (${n})`]); }
+    const fx = fa.filter(c => c.fractured).length; opts.push(['fa:fx', `FracAtlas · fractures only (${fx})`]);
+  }
+  const names = [...new Set(cards.filter(c => c.kind === 'dx').map(c => c.deck))].sort();
+  for(const n of names) opts.push(['dx:'+n, `${n} (${cards.filter(c => c.kind === 'dx' && c.deck === n).length})`]);
+  const mrNames = [...new Set(cards.filter(c => c.kind === 'mr').map(c => c.deck))].sort();
+  for(const n of mrNames) opts.push(['mr:'+n, `${n} (${cards.filter(c => c.kind === 'mr' && c.deck === n).length})`]);
+  if((fa.length ? 1 : 0) + names.length + mrNames.length > 1) opts.push(['every', `Everything (${cards.length})`]);
+  return opts;
+}
+function inDeck(c, key){
+  if(key === 'every') return true;
+  const [t, v] = [key.slice(0,2), key.slice(3)];
+  if(t === 'fa') return c.kind === 'fx' && (v === 'all' || (v === 'fx' ? c.fractured : c.regions.includes(v)));
+  return c.kind === t && c.deck === v;
+}
+const imageKeys = c => c.kind === 'mr' ? c.series.flatMap((s,si) => Array.from({length:s.n}, (_,i) => `${c.img}|${si}|${i}`)) : [c.img];
+function buildDeckSelect(){
+  const sel = $('deckSel'), prev = sel.value || localGet('deck');
+  const opts = deckOptions();
+  sel.innerHTML = opts.map(([k,l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join('');
+  if(opts.some(o => o[0] === prev)) sel.value = prev;
+  const decks = [...new Set(cards.map(c => c.kind === 'fx' ? 'FracAtlas' : c.deck))];
+  $('delSel').innerHTML = decks.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+}
+function localGet(k){ try{ return localStorage.getItem('ofr-'+k); }catch(e){ return null; } }
+function localSet(k,v){ try{ localStorage.setItem('ofr-'+k, v); }catch(e){} }
+
+/* ---------- scheduling (SM-2 style) ---------- */
+function nextState(s, g){ // g: 1 again, 2 hard, 3 good, 4 easy
+  s = Object.assign({reps:0, ef:2.5, ivl:0, due:0, lapses:0, seen:0, correct:0}, s);
+  const now = Date.now();
+  if(g === 1){ s.reps = 0; s.ivl = 0; s.lapses++; s.ef = Math.max(1.3, s.ef - .2); s.due = now + 10*MIN; return s; }
+  if(s.reps === 0) s.ivl = g === 4 ? 4 : g === 3 ? 2 : 1;
+  else if(s.reps === 1) s.ivl = g === 2 ? 2 : g === 3 ? 4 : 7;
+  else s.ivl = Math.max(s.ivl + 1, Math.round(s.ivl * (g === 2 ? 1.2 : g === 3 ? s.ef : s.ef * 1.3)));
+  s.ef = Math.max(1.3, s.ef + (g === 2 ? -.15 : g === 4 ? .15 : 0));
+  s.reps++; s.due = now + s.ivl * DAY; return s;
+}
+const fmtIvl = s => s.ivl === 0 ? '10 min' : s.ivl === 1 ? '1 day' : s.ivl < 31 ? s.ivl + ' days' : s.ivl < 365 ? Math.round(s.ivl/30) + ' mo' : (s.ivl/365).toFixed(1) + ' yr';
+
+function shuffle(a){ for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
+function buildQueue(){
+  if(newLog.date !== today()) newLog = {date:today(), n:0};
+  const key = $('deckSel').value, now = Date.now();
+  const pool = cards.filter(c => inDeck(c, key));
+  const due = pool.filter(c => srs.has(c.id) && srs.get(c.id).due <= now).sort((a,b) => srs.get(a.id).due - srs.get(b.id).due);
+  const left = Math.max(0, settings.newPerDay - newLog.n);
+  const fresh = shuffle(pool.filter(c => !srs.has(c.id))).slice(0, left);
+  queue = []; // interleave reviews and new cards
+  while(due.length || fresh.length){ if(due.length) queue.push(due.shift()); if(due.length) queue.push(due.shift()); if(fresh.length) queue.push(fresh.shift()); }
+  updateCounts(); next();
+}
+function updateCounts(){
+  const key = $('deckSel').value, now = Date.now(), pool = cards.filter(c => inDeck(c, key));
+  $('cNew').textContent = Math.min(pool.filter(c => !srs.has(c.id)).length, Math.max(0, settings.newPerDay - (newLog.date === today() ? newLog.n : 0)));
+  $('cDue').textContent = pool.filter(c => srs.has(c.id) && srs.get(c.id).due <= now).length;
+  $('cDone').textContent = done;
+}
+
+/* ---------- study view ---------- */
+async function next(){
+  cur = queue.shift() || null; marks = []; phase = 'front'; verdictInfo = null;
+  $('back').hidden = true; $('stem').hidden = true;
+  const has = !!cur, isMR = has && cur.kind === 'mr';
+  $('tools').hidden = !has; $('front').hidden = !has; $('keys').hidden = !has;
+  $('sliceBar').hidden = !isMR; $('seriesTabs').hidden = !(isMR && cur.series.length > 1);
+  allURLs.forEach(u => URL.revokeObjectURL(u)); allURLs = []; mr.urls = []; mr.si = 0; picks = new Set(); freshCard = true;
+  if(!has){
+    const msg = cards.length ? 'All done for now in this deck. Come back when more cards are due, pick another deck, or raise the new-cards-per-day limit under Decks & progress.' : 'No cards yet. Go to <a href="#import">Add images</a> to load the FracAtlas dataset or your own cases.';
+    $('stage').innerHTML = `<div class="empty">${msg}</div>`; return;
+  }
+  const card = cur; document.body.dataset.card = cur.id;
+  $('stage').innerHTML = `<div class="fig" id="fig"><img id="film" alt="${isMR ? 'MRI slice' : 'Radiograph'} for review"><svg id="ov" xmlns="http://www.w3.org/2000/svg"></svg></div>`;
+  const img = $('film');
+  img.onload = () => {
+    if(freshCard || img.naturalWidth !== imgW || img.naturalHeight !== imgH){ imgW = img.naturalWidth; imgH = img.naturalHeight; $('ov').setAttribute('viewBox', `0 0 ${imgW} ${imgH}`); zoom = 1; freshCard = false; }
+    layout(); drawOverlay();
+  };
+  img.onerror = () => { if(img.getAttribute('src')) $('stage').insertAdjacentHTML('beforeend', '<div class="empty" style="position:absolute;inset:auto 0 0">This image could not be opened. Skip it with any grade.</div>'); };
+  applyFilter();
+  if((cur.kind === 'dx') && cur.stem){ $('stem').hidden = false; $('stem').textContent = cur.stem; }
+  const F = $('front');
+  if(cur.kind === 'fx'){
+    F.innerHTML = '<button id="aNo">No fracture</button><button id="aYes" class="pri">Fracture</button>';
+    $('aNo').onclick = () => answerFx(false); $('aYes').onclick = () => answerFx(true);
+    $('keys').innerHTML = 'Tap the film to mark where you see the fracture, then answer. Keys: <code>F</code> fracture, <code>N</code> no fracture, <code>1–4</code> grade, <code>+/−</code> zoom.';
+  } else if(cur.kind === 'dx'){
+    F.innerHTML = '<button id="aShow" class="pri">Show answer</button>'; $('aShow').onclick = reveal;
+    $('keys').innerHTML = 'Keys: <code>Space</code> show answer, <code>1–4</code> grade, <code>+/−</code> zoom.';
+  } else if(cur.task === 'labels'){
+    const opts = [...(cur.options || []), 'Normal'];
+    F.innerHTML = `<div class="chips" role="group" aria-label="Your read">${opts.map(o => `<button aria-pressed="false" data-o="${esc(o)}">${esc(o)}</button>`).join('')}</div><button id="aCheck" class="pri" disabled>Check</button>`;
+    F.querySelectorAll('.chips button').forEach(b => b.onclick = () => togglePick(b.dataset.o));
+    $('aCheck').onclick = answerLabels;
+    $('keys').innerHTML = 'Scroll the stack, pick everything that applies, then check. Keys: <code>↑/↓</code> slice, <code>1–4</code> grade, <code>+/−</code> zoom; ctrl + wheel zooms.';
+  } else {
+    F.innerHTML = '<button id="aNorm">Looks normal</button><button id="aShow" class="pri">Show findings</button>';
+    $('aNorm').onclick = () => answerFind(true); $('aShow').onclick = () => answerFind(false);
+    $('keys').innerHTML = 'Scroll the stack and tap each abnormality you see, then show the findings. Keys: <code>↑/↓</code> slice, <code>N</code> looks normal, <code>Space</code> show findings, <code>1–4</code> grade; ctrl + wheel zooms.';
+  }
+  if(isMR){
+    $('seriesTabs').innerHTML = cur.series.map((s,i) => `<button data-s="${i}" aria-pressed="${i === 0}">${esc(s.name)}</button>`).join('');
+    await setSeries(0);
+  } else if(cur.url){
+    img.src = cur.url;
+    const nx = queue.find(c => c.url); if(nx) new Image().src = nx.url; // warm the cache for the next film
+  } else {
+    const blob = await get('images', cur.img);
+    if(cur !== card) return;
+    const u = blob ? URL.createObjectURL(blob) : ''; if(u) allURLs.push(u);
+    img.src = u;
+  }
+}
+async function loadSeries(si){
+  if(mr.urls[si]) return;
+  const c = cur, s = c.series[si];
+  const blobs = await Promise.all(Array.from({length:s.n}, (_,i) => get('images', `${c.img}|${si}|${i}`)));
+  if(cur !== c) return;
+  mr.urls[si] = blobs.map(b => { if(!b) return ''; const u = URL.createObjectURL(b); allURLs.push(u); return u; });
+}
+async function setSeries(si, zi){
+  const c = cur; await loadSeries(si); if(cur !== c || !mr.urls[si]) return;
+  mr.si = si; const n = c.series[si].n;
+  $('sliceR').max = n - 1;
+  $('seriesTabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === si));
+  showSlice(zi ?? Math.floor(n / 2));
+}
+function showSlice(i){
+  if(!cur || cur.kind !== 'mr' || !mr.urls[mr.si]) return;
+  const n = cur.series[mr.si].n; mr.zi = Math.max(0, Math.min(n - 1, i));
+  $('sliceR').value = mr.zi; $('sliceL').textContent = `Slice ${mr.zi + 1} of ${n}`;
+  const img = $('film'); if(img) img.src = mr.urls[mr.si][mr.zi];
+  drawOverlay();
+}
+$('seriesTabs').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if(b) setSeries(+b.dataset.s); });
+$('sliceR').oninput = () => showSlice(+$('sliceR').value);
+$('sPrev').onclick = () => showSlice(mr.zi - 1); $('sNext').onclick = () => showSlice(mr.zi + 1);
+function togglePick(o){
+  if(phase !== 'front') return;
+  if(picks.has(o)) picks.delete(o); else { if(o === 'Normal') picks.clear(); else picks.delete('Normal'); picks.add(o); }
+  $('front').querySelectorAll('.chips button').forEach(b => b.setAttribute('aria-pressed', picks.has(b.dataset.o)));
+  $('aCheck').disabled = !picks.size;
+}
+function layout(){
+  const fig = $('fig'), st = $('stage'); if(!fig || !imgW) return;
+  const fit = Math.min((st.clientWidth - 2) / imgW, (st.clientHeight - 2) / imgH);
+  fig.style.width = imgW * fit * zoom + 'px'; fig.style.height = imgH * fit * zoom + 'px';
+}
+const ro = new ResizeObserver(layout); ro.observe($('stage'));
+function applyFilter(){ const img = $('film'); if(img) img.style.filter = `brightness(${$('bri').value}%) contrast(${$('con').value}%)${inverted ? ' invert(1)' : ''}`; }
+function setZoom(z, cx, cy){
+  const st = $('stage'), old = zoom; zoom = Math.min(6, Math.max(1, z));
+  const fx = (st.scrollLeft + (cx ?? st.clientWidth/2)) / old, fy = (st.scrollTop + (cy ?? st.clientHeight/2)) / old;
+  layout(); st.scrollLeft = fx*zoom - (cx ?? st.clientWidth/2); st.scrollTop = fy*zoom - (cy ?? st.clientHeight/2);
+}
+function drawOverlay(){
+  const ov = $('ov'); if(!ov || !imgW) return;
+  const r = Math.max(imgW, imgH) * .018, sw = Math.max(imgW, imgH) * .004;
+  let s = '';
+  if(phase === 'back' && cur.kind === 'fx'){
+    for(const p of cur.polys || []) s += `<polygon points="${p.join(' ')}" fill="rgba(245,217,10,.18)" stroke="#f5d90a" stroke-width="${sw}"/>`;
+    for(const [x,y,w,h] of cur.boxes || []) s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#f5d90a" stroke-width="${sw}" stroke-dasharray="${sw*3} ${sw*2}"/>`;
+  }
+  const isMR = cur.kind === 'mr';
+  if(phase === 'back' && isMR){
+    const fs = Math.max(imgW, imgH) * .034;
+    for(const b of cur.boxes.filter(b => b.s === mr.si && b.i === mr.zi)){
+      s += `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="rgba(245,217,10,.12)" stroke="#f5d90a" stroke-width="${sw*.7}"/>`;
+      const ty = b.y > fs * 1.4 ? b.y - fs * .35 : b.y + b.h + fs;
+      s += `<text x="${Math.min(b.x, imgW - fs * 8)}" y="${ty}" font-size="${fs}" font-family="IBM Plex Sans,sans-serif" font-weight="600" fill="#f5d90a" stroke="#000" stroke-width="${fs*.22}" paint-order="stroke">${esc(shortLabel(b.l))}</text>`;
+    }
+  }
+  for(const m of marks){
+    if(isMR && (m[2] !== mr.si || m[3] !== mr.zi)) continue;
+    const [x,y] = m, scored = phase === 'back' && (cur.kind === 'fx' || (isMR && cur.task === 'find'));
+    const hit = scored && (isMR ? cur.boxes.some(b => hitMR(m,b)) : inBox(x,y));
+    const col = scored ? (hit ? '#36d1b0' : '#ff6b6b') : '#5ec8ff';
+    s += `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${col}" stroke-width="${sw*1.4}"/><circle cx="${x}" cy="${y}" r="${sw*1.2}" fill="${col}"/>`;
+  }
+  ov.innerHTML = s;
+}
+const shortLabel = l => l.replace(/^Ligament - /i, '').replace(/^Bone-\s*/i, 'Bone ').replace(/Cartilage - /i, 'Cartilage ').replace(/loss\/defect/i, 'defect').replace(/\s+/g, ' ').trim();
+function hitMR([x,y,si,zi], b){ // same series, within one slice, inside the box with some slack
+  if(b.s !== si || Math.abs(b.i - zi) > 1) return false;
+  const px = b.w * .25 + imgW * .02, py = b.h * .25 + imgH * .02;
+  return x >= b.x - px && x <= b.x + b.w + px && y >= b.y - py && y <= b.y + b.h + py;
+}
+function inBox(x,y){
+  return (cur.boxes || []).some(([bx,by,w,h]) => { const px = w*.15 + 10, py = h*.15 + 10; return x >= bx-px && x <= bx+w+px && y >= by-py && y <= by+h+py; });
+}
+/* pointer: drag pans when zoomed, tap marks */
+let pd = null;
+$('stage').addEventListener('pointerdown', e => { if(!cur || !$('fig')) return; pd = {x:e.clientX, y:e.clientY, sl:$('stage').scrollLeft, st:$('stage').scrollTop, drag:false}; });
+$('stage').addEventListener('pointermove', e => {
+  if(!pd) return; const dx = e.clientX - pd.x, dy = e.clientY - pd.y;
+  if(Math.abs(dx) + Math.abs(dy) > 6) pd.drag = true;
+  if(pd.drag){ $('stage').scrollLeft = pd.sl - dx; $('stage').scrollTop = pd.st - dy; }
+});
+$('stage').addEventListener('pointerup', e => {
+  if(!pd) return; const wasDrag = pd.drag; pd = null;
+  if(wasDrag || phase !== 'front' || !cur || cur.kind === 'dx' || !$('fig')) return;
+  const b = $('fig').getBoundingClientRect();
+  if(e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) return;
+  const m = [(e.clientX - b.left) / b.width * imgW, (e.clientY - b.top) / b.height * imgH];
+  if(cur.kind === 'mr') m.push(mr.si, mr.zi);
+  marks.push(m); drawOverlay();
+});
+$('stage').addEventListener('pointercancel', () => { pd = null; });
+let wheelAcc = 0;
+$('stage').addEventListener('wheel', e => {
+  if(!cur) return;
+  if(e.ctrlKey){ e.preventDefault(); const b = $('stage').getBoundingClientRect(); setZoom(zoom * (e.deltaY < 0 ? 1.15 : 1/1.15), e.clientX - b.left, e.clientY - b.top); return; }
+  if(cur.kind !== 'mr') return;
+  e.preventDefault(); wheelAcc += e.deltaY;
+  if(Math.abs(wheelAcc) >= 40){ showSlice(mr.zi + Math.sign(wheelAcc)); wheelAcc = 0; }
+}, {passive:false});
+
+function answerFx(saidFx){
+  const truth = cur.fractured;
+  let head, cls, sug;
+  if(saidFx && truth){
+    if(!marks.length){ head = 'Correct: fracture present'; cls = 'ok'; sug = 3; }
+    else if(marks.some(([x,y]) => inBox(x,y))){ head = 'Correct, and you found it'; cls = 'ok'; sug = 3; }
+    else { head = 'Fracture present, but not where you marked'; cls = 'hd'; sug = 2; }
+  } else if(!saidFx && !truth){ head = 'Correct: no fracture'; cls = 'ok'; sug = 3; }
+  else if(saidFx && !truth){ head = 'No fracture on this film'; cls = 'bad'; sug = 1; }
+  else { head = `Missed: ${cur.count > 1 ? cur.count + ' fractures' : 'fracture'} present`; cls = 'bad'; sug = 1; }
+  verdictInfo = {correct: cls !== 'bad', sug};
+  const tags = [...cur.regions, ...cur.views, cur.hardware ? 'hardware present' : '', cur.multiscan ? 'multiple views on film' : ''].filter(Boolean);
+  $('verdict').innerHTML = `<div class="head ${cls}">${esc(head)}</div>
+    ${truth ? '<p class="small mute" style="margin:4px 0 0">Yellow outline shows the annotated fracture' + (marks.length ? '; your marks are teal if they hit it and coral if they missed.' : '.') + '</p>' : ''}
+    <div class="tags">${tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>${cur.credit ? `<p class="small mute" style="margin:8px 0 0">${esc(cur.credit)}</p>` : ''}`;
+  reveal();
+}
+function rangesOf(nums){ // [3,4,5,9] -> [[3,5],[9,9]]
+  const r = []; for(const n of [...new Set(nums)].sort((a,b) => a - b)){ const l = r[r.length-1]; if(l && n === l[1] + 1) l[1] = n; else r.push([n,n]); } return r;
+}
+function answerFind(saidNormal){
+  if(phase !== 'front') return;
+  const labels = cur.labels, boxed = labels.filter(l => cur.boxes.some(b => b.l === l));
+  const found = new Set(boxed.filter(l => marks.some(m => cur.boxes.some(b => b.l === l && hitMR(m,b)))));
+  const stray = marks.filter(m => !cur.boxes.some(b => hitMR(m,b))).length;
+  let head, cls, sug;
+  if(!labels.length){
+    if(saidNormal || !marks.length){ head = 'Correct: no findings were labelled'; cls = 'ok'; sug = 3; }
+    else { head = 'No findings were labelled on this study'; cls = 'hd'; sug = 2; }
+  } else if(saidNormal){ head = `Missed: ${labels.length} finding${labels.length > 1 ? 's' : ''} labelled`; cls = 'bad'; sug = 1; }
+  else if(!boxed.length){ head = 'Abnormal study'; cls = 'ok'; sug = 3; }
+  else if(!marks.length){ head = 'Abnormal, but you marked nothing to check'; cls = 'hd'; sug = 2; }
+  else if(found.size === boxed.length){ head = `You found ${boxed.length > 1 ? 'all ' + boxed.length + ' findings' : 'it'}`; cls = 'ok'; sug = 3; }
+  else if(found.size){ head = `Found ${found.size} of ${boxed.length} findings`; cls = 'hd'; sug = 2; }
+  else { head = 'Your marks missed the labelled findings'; cls = 'bad'; sug = 1; }
+  verdictInfo = {correct: sug === 3, sug};
+  const rows = labels.map(l => {
+    const bs = cur.boxes.filter(b => b.l === l), si = bs.length ? bs[0].s : 0;
+    const jumps = rangesOf(bs.filter(b => b.s === si).map(b => b.i)).map(([a,z]) => `<button data-js="${si}" data-jz="${Math.round((a+z)/2)}">${a === z ? 'Slice ' + (a+1) : 'Slices ' + (a+1) + '–' + (z+1)}</button>`).join('');
+    const st = !bs.length ? '<span class="st mute">study-level</span>' : !marks.length || saidNormal ? '' : found.has(l) ? '<span class="st" style="color:var(--ok)">found</span>' : '<span class="st" style="color:var(--bad)">missed</span>';
+    return `<li><span class="lab">${esc(l)}</span>${st}${jumps}</li>`;
+  }).join('');
+  $('verdict').innerHTML = `<div class="head ${cls}">${esc(head)}</div>
+    ${stray && labels.length ? `<p class="small mute" style="margin:4px 0 0">${stray} of your marks didn't land on a labelled finding.</p>` : ''}
+    ${rows ? `<ul class="flist">${rows}</ul>` : ''}
+    <p class="small mute" style="margin:10px 0 0">Labelled by one MSK radiologist on coronal images only, so subtle or other-plane findings may be missing.${cur.credit ? ' ' + esc(cur.credit) : ''}</p>`;
+  reveal();
+  const first = cur.boxes[0]; if(first && !(first.s === mr.si && Math.abs(first.i - mr.zi) <= 1) && !marks.length) setSeries(first.s, first.i);
+}
+$('verdict').addEventListener('click', e => { const b = e.target.closest('button[data-jz]'); if(b){ const s = +b.dataset.js, z = +b.dataset.jz; s === mr.si ? showSlice(z) : setSeries(s, z); } });
+function answerLabels(){
+  if(phase !== 'front' || !picks.size) return;
+  const truth = new Set(cur.labels), abn = !!cur.abnormal;
+  let wrong = 0;
+  const rows = (cur.options || []).map(o => {
+    const said = picks.has(o), is = truth.has(o);
+    const unscored = o === 'Other abnormality' && abn && !is && truth.size; // report only said ACL/meniscus; other findings unknown
+    if(!unscored && said !== is) wrong++;
+    return `<li><span class="lab">${esc(o)}</span><span class="st mute">you: ${said ? 'yes' : 'no'}</span><span class="st" style="color:${unscored ? 'var(--mute)' : said === is ? 'var(--ok)' : 'var(--bad)'}">${unscored ? 'not scored' : 'answer: ' + (is ? 'yes' : 'no')}</span></li>`;
+  }).join('');
+  if(picks.has('Normal') && abn) wrong = Math.max(wrong, 1);
+  if(!picks.has('Normal') && !abn && wrong === 0) wrong = 1;
+  const answer = truth.size ? [...truth].join(' + ') : 'Normal';
+  const cls = wrong === 0 ? 'ok' : wrong === 1 ? 'hd' : 'bad', sug = wrong === 0 ? 3 : wrong === 1 ? 2 : 1;
+  verdictInfo = {correct: sug === 3, sug};
+  $('verdict').innerHTML = `<div class="head ${cls}">${wrong === 0 ? 'Correct: ' : 'Answer: '}${esc(answer)}</div>
+    <ul class="flist">${rows}</ul>
+    <p class="small mute" style="margin:10px 0 0">Labels come from the original clinical report; there are no marked slices for this dataset.${cur.credit ? ' ' + esc(cur.credit) : ''}</p>`;
+  reveal();
+}
+function reveal(){
+  if(phase !== 'front' || !cur) return;
+  phase = 'back';
+  if(cur.kind === 'dx'){
+    verdictInfo = {correct:null, sug:3};
+    const src = cur.source && /^https?:\/\//i.test(cur.source) ? `<a href="${esc(cur.source)}" target="_blank" rel="noopener">Source</a>` : esc(cur.source || '');
+    $('verdict').innerHTML = `<div class="dx">${esc(cur.diagnosis)}</div>${cur.findings ? `<p class="findings">${esc(cur.findings)}</p>` : ''}
+      <div class="tags">${cur.region ? `<span class="tag">${esc(cur.region)}</span>` : ''}${src ? `<span class="tag">${src}</span>` : ''}</div>`;
+  }
+  const s = srs.get(cur.id);
+  const labels = ['Again','Hard','Good','Easy'];
+  $('grades').innerHTML = labels.map((l,i) => `<button data-g="${i+1}" class="${verdictInfo.sug === i+1 ? 'sug' : ''}">${l}<small>${fmtIvl(nextState(s, i+1))}</small></button>`).join('');
+  $('front').hidden = true; $('back').hidden = false; drawOverlay();
+}
+$('grades').addEventListener('click', e => { const b = e.target.closest('button[data-g]'); if(b) grade(+b.dataset.g); });
+async function grade(g){
+  if(phase !== 'back' || !cur) return;
+  const wasNew = !srs.has(cur.id);
+  const s = nextState(srs.get(cur.id), g); s.id = cur.id;
+  s.seen++; if(verdictInfo.correct === true || (verdictInfo.correct === null && g > 1)) s.correct++;
+  srs.set(cur.id, s); await put('srs', s);
+  if(wasNew){ if(newLog.date !== today()) newLog = {date:today(), n:0}; newLog.n++; await put('meta', newLog, 'newLog'); }
+  if(g === 1) queue.splice(Math.min(queue.length, 4), 0, cur);
+  done++; updateCounts(); next();
+}
+document.addEventListener('keydown', e => {
+  if(!$('v-study').classList.contains('on') || !cur || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  const k = e.key.toLowerCase();
+  if(cur.kind === 'mr' && (k === 'arrowup' || k === 'arrowdown')){ e.preventDefault(); showSlice(mr.zi + (k === 'arrowdown' ? 1 : -1)); return; }
+  if(phase === 'front'){
+    if(cur.kind === 'fx' && k === 'f') answerFx(true);
+    else if(cur.kind === 'fx' && k === 'n') answerFx(false);
+    else if(cur.kind === 'mr' && cur.task === 'find' && k === 'n') answerFind(true);
+    else if(k === ' ' && cur.kind === 'mr' && cur.task === 'find'){ e.preventDefault(); answerFind(false); }
+    else if(k === ' ' && cur.kind === 'mr' && picks.size){ e.preventDefault(); answerLabels(); }
+    else if(k === ' ' && cur.kind === 'dx'){ e.preventDefault(); reveal(); }
+  } else if('1234'.includes(k) && k) grade(+k);
+  else if(k === ' '){ e.preventDefault(); grade(verdictInfo.sug); }
+  if(k === '+' || k === '=') setZoom(zoom * 1.3); if(k === '-') setZoom(zoom / 1.3);
+});
+$('zIn').onclick = () => setZoom(zoom * 1.3); $('zOut').onclick = () => setZoom(zoom / 1.3); $('zFit').onclick = () => setZoom(1);
+$('bri').oninput = applyFilter; $('con').oninput = applyFilter;
+$('inv').onclick = () => { inverted = !inverted; $('inv').setAttribute('aria-pressed', inverted); applyFilter(); };
+$('clrMark').onclick = () => { if(phase === 'front'){ marks = []; drawOverlay(); } };
+$('deckSel').onchange = () => { localSet('deck', $('deckSel').value); buildQueue(); };
+
+/* ---------- decks view ---------- */
+function renderStats(){
+  const now = Date.now(), rows = deckOptions().filter(([k]) => k !== 'every');
+  $('statBody').innerHTML = rows.map(([k,l]) => {
+    const pool = cards.filter(c => inDeck(c,k)), st = pool.map(c => srs.get(c.id)).filter(Boolean);
+    const seen = st.reduce((a,s) => a + s.seen, 0), cor = st.reduce((a,s) => a + s.correct, 0);
+    const acc = seen ? Math.round(cor / seen * 100) : null;
+    return `<tr><td>${esc(l.replace(/ \(\d+\)$/, ''))}</td><td class="n">${pool.length}</td><td class="n">${pool.length - st.length}</td><td class="n">${st.filter(s => s.due <= now).length}</td><td class="n">${seen}</td>
+      <td>${acc === null ? '<span class="mute small">not started</span>' : `<div class="bar" style="gap:8px;flex-wrap:nowrap"><div class="meter" style="flex:1"><i style="width:${acc}%"></i></div><span class="small" style="white-space:nowrap">${acc}%</span></div>`}</td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="mute">No decks yet.</td></tr>';
+}
+$('newPerDay').onchange = async () => { settings.newPerDay = Math.max(0, Math.min(500, +$('newPerDay').value || 0)); await put('meta', settings, 'settings'); updateCounts(); };
+$('copyProg').onclick = async () => {
+  const text = JSON.stringify({app:'ortho-film-room', v:1, srs:[...srs.values()]});
+  $('progText').value = text;
+  try{ await navigator.clipboard.writeText(text); $('progLog').textContent = `Copied progress for ${srs.size} cards. Paste it somewhere safe.`; }
+  catch(e){ $('progLog').textContent = 'Copying was blocked. The backup is in the box above: select it and copy it yourself.'; $('progText').select(); }
+};
+$('restoreProg').onclick = async () => {
+  try{
+    const d = JSON.parse($('progText').value);
+    if(d.app !== 'ortho-film-room' || !Array.isArray(d.srs)) throw 0;
+    const valid = d.srs.filter(s => s && typeof s.id === 'string' && typeof s.due === 'number');
+    await putMany('srs', valid.map(s => [s])); valid.forEach(s => srs.set(s.id, s));
+    $('progLog').textContent = `Restored progress for ${valid.length} cards.`; renderStats();
+  }catch(e){ $('progLog').textContent = 'That text is not a backup from this app.'; }
+};
+async function dropDeck(name, keepCards){
+  const ids = cards.filter(c => (c.kind === 'fx' ? 'FracAtlas' : c.deck) === name).map(c => c.id);
+  await delMany('srs', ids); ids.forEach(id => srs.delete(id));
+  let msg = keepCards ? `Progress reset for ${name}.` : `Removed ${name}.`;
+  if(!keepCards){
+    const local = cards.filter(c => ids.includes(c.id) && !c.hosted), localIds = new Set(local.map(c => c.id));
+    await delMany('cards', [...localIds]); await delMany('images', local.flatMap(imageKeys));
+    cards = cards.filter(c => !localIds.has(c.id));
+    if(cards.some(c => c.hosted && ids.includes(c.id))) msg = `Progress cleared. ${name} images hosted with this site can't be removed here; they stay available.`;
+  }
+  buildDeckSelect(); renderStats();
+  $('delLog').textContent = msg;
+}
+let armed = null;
+function confirmBtn(btn, label, fn){ // two-step confirm instead of a dialog
+  btn.onclick = async () => {
+    if(armed !== btn){ armed = btn; btn.dataset.l = btn.textContent; btn.textContent = 'Tap again to confirm'; setTimeout(() => { if(armed === btn){ armed = null; btn.textContent = btn.dataset.l; } }, 4000); return; }
+    armed = null; btn.textContent = btn.dataset.l; if($('delSel').value) await fn($('delSel').value);
+  };
+}
+confirmBtn($('delDeck'), 'remove', n => dropDeck(n, false));
+confirmBtn($('resetDeck'), 'reset', n => dropDeck(n, true));
+
+/* ---------- import helpers ---------- */
+// a "source" is a list of {path, blob(), text()} regardless of zip or loose files
+async function toSource(files){
+  const out = [];
+  for(const f of files){
+    if(/\.zip$/i.test(f.name)){
+      if(!window.JSZip) throw new Error('The zip reader did not load. Check your connection and reload the page.');
+      const z = await JSZip.loadAsync(f);
+      z.forEach((p, e) => { if(!e.dir && !/(^|\/)(__MACOSX|\.)/.test(p)) out.push({path:p, blob:() => e.async('blob'), text:() => e.async('string')}); });
+    } else out.push({path:f.webkitRelativePath || f.name, blob:async () => f, text:() => f.text()});
+  }
+  return out;
+}
+const base = p => p.split('/').pop();
+function parseCSV(t){
+  const rows = []; let row = [], f = '', q = false;
+  t = t.replace(/^﻿/, '');
+  for(let i = 0; i < t.length; i++){
+    const c = t[i];
+    if(q){ if(c === '"'){ if(t[i+1] === '"'){ f += '"'; i++; } else q = false; } else f += c; }
+    else if(c === '"') q = true;
+    else if(c === ','){ row.push(f); f = ''; }
+    else if(c === '\n' || c === '\r'){ if(c === '\r' && t[i+1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if(f || row.length){ row.push(f); rows.push(row); }
+  const head = (rows.shift() || []).map(h => h.trim().toLowerCase());
+  return rows.filter(r => r.some(x => x.trim())).map(r => Object.fromEntries(head.map((h,i) => [h, (r[i] ?? '').trim()])));
+}
+const mimeOf = p => /\.png$/i.test(p) ? 'image/png' : /\.webp$/i.test(p) ? 'image/webp' : /\.gif$/i.test(p) ? 'image/gif' : 'image/jpeg';
+function progress(id, frac, msg){ const p = $('prog'+id); p.style.display = 'block'; p.firstElementChild.style.width = Math.round(frac*100) + '%'; if(msg) $('log'+id).textContent = msg; }
+async function storeBatch(list, id, label){ // list of {card, entry}
+  const B = 40;
+  for(let i = 0; i < list.length; i += B){
+    const chunk = list.slice(i, i + B);
+    const blobs = await Promise.all(chunk.map(async x => { const b = await x.entry.blob(); return b.type ? b : new Blob([b], {type:mimeOf(x.entry.path)}); }));
+    await putMany('images', chunk.map((x,j) => [blobs[j], x.card.img]));
+    await putMany('cards', chunk.map(x => [x.card]));
+    progress(id, (i + chunk.length) / list.length, `${label}: ${i + chunk.length} of ${list.length}`);
+  }
+}
+
+/* ---------- FracAtlas import ---------- */
+async function importFA(files){
+  try{
+    progress('FA', 0, 'Reading the zip…');
+    const src = await toSource(files);
+    const csvE = src.find(e => /(^|\/)dataset\.csv$/i.test(e.path));
+    if(!csvE) throw new Error('No dataset.csv found. Is this the FracAtlas zip from Figshare?');
+    const rows = parseCSV(await csvE.text());
+    const cocoE = src.find(e => /COCO.*\.json$/i.test(e.path));
+    const ann = new Map();
+    if(cocoE){
+      const coco = JSON.parse(await cocoE.text()), byId = new Map(coco.images.map(i => [i.id, i.file_name]));
+      for(const a of coco.annotations){
+        const fn = byId.get(a.image_id); if(!fn) continue;
+        const x = ann.get(fn) || {boxes:[], polys:[]};
+        if(a.bbox) x.boxes.push(a.bbox.map(Number));
+        if(Array.isArray(a.segmentation)) for(const s of a.segmentation) if(s.length >= 6) x.polys.push(s.map(n => Math.round(n)));
+        ann.set(fn, x);
+      }
+    }
+    const imgs = new Map(src.filter(e => /\/images\//i.test('/' + e.path) && /\.(jpe?g|png)$/i.test(e.path)).map(e => [base(e.path), e]));
+    const have = new Set(cards.map(c => c.id));
+    const flag = (r,k) => r[k] === '1' || r[k] === '1.0';
+    const all = rows.filter(r => r.image_id && imgs.has(r.image_id)).map(r => ({
+      card:{id:'fa:' + r.image_id, img:'fa:' + r.image_id, kind:'fx', deck:'FracAtlas', fractured:flag(r,'fractured'), count:+r.fracture_count || 0,
+        regions:REGIONS.filter(k => flag(r,k)), views:['frontal','lateral','oblique'].filter(k => flag(r,k)), hardware:flag(r,'hardware'), multiscan:flag(r,'multiscan'),
+        boxes:(ann.get(r.image_id) || {}).boxes || [], polys:(ann.get(r.image_id) || {}).polys || []},
+      entry:imgs.get(r.image_id)}));
+    if(!all.length) throw new Error('Found dataset.csv but none of its images. The zip may be incomplete.');
+    const fx = all.filter(x => x.card.fractured), nm = shuffle(all.filter(x => !x.card.fractured));
+    const ratio = $('normRatio').value, nN = ratio === 'all' ? nm.length : Math.round(fx.length * +ratio);
+    const pick = [...fx, ...nm.slice(0, nN)].filter(x => !have.has(x.card.id));
+    await storeBatch(pick, 'FA', 'Saving films');
+    cards.push(...pick.map(x => x.card));
+    const noAnn = fx.filter(x => !x.card.boxes.length).length;
+    progress('FA', 1, `Added ${pick.length} films (${fx.length} fractured, ${Math.min(nN, nm.length)} normal)${have.size ? ', skipping ones already loaded' : ''}.${noAnn ? ` ${noAnn} fractured films had no outline in the annotations.` : ''} Head to Study.`);
+    buildDeckSelect();
+  }catch(e){ $('logFA').innerHTML = `<span class="warn">${esc(e.message || e)}</span>`; }
+}
+
+/* ---------- custom deck import ---------- */
+async function importDX(files){
+  try{
+    progress('DX', 0, 'Reading files…');
+    const src = await toSource(files);
+    const csvE = src.find(e => /\.csv$/i.test(e.path));
+    if(!csvE) throw new Error('No CSV found. Include a cards.csv with at least image and diagnosis columns.');
+    const rows = parseCSV(await csvE.text());
+    const imgs = new Map(src.filter(e => /\.(jpe?g|png|webp|gif)$/i.test(e.path)).map(e => [base(e.path).toLowerCase(), e]));
+    const zipName = [...files].find(f => /\.zip$/i.test(f.name))?.name.replace(/\.zip$/i, '');
+    const deck = zipName || base(csvE.path).replace(/\.csv$/i, '') || 'My cases';
+    const missing = [];
+    const list = rows.map((r,i) => {
+      const file = r.image || r.file || r.filename || '', dx = r.diagnosis || r.answer || r.dx || '';
+      const entry = imgs.get(base(file).toLowerCase());
+      if(!entry || !dx){ missing.push(file || `row ${i+2}`); return null; }
+      const d = r.deck || deck, id = `dx:${d}:${base(file)}`;
+      return {card:{id, img:id, kind:'dx', deck:d, diagnosis:dx, findings:r.findings || r.description || '', region:r.region || '', stem:r.stem || r.history || r.clinical || '', source:r.source || r.url || ''}, entry};
+    }).filter(Boolean);
+    if(!list.length) throw new Error('None of the CSV rows matched an image with a diagnosis.');
+    await storeBatch(list, 'DX', 'Saving cases');
+    const ids = new Set(list.map(x => x.card.id)); cards = cards.filter(c => !ids.has(c.id)).concat(list.map(x => x.card));
+    progress('DX', 1, `Added ${list.length} case${list.length === 1 ? '' : 's'}.${missing.length ? ` Skipped ${missing.length} rows with no matching image or no diagnosis: ${missing.slice(0,5).join(', ')}${missing.length > 5 ? '…' : ''}` : ''}`);
+    buildDeckSelect();
+  }catch(e){ $('logDX').innerHTML = `<span class="warn">${esc(e.message || e)}</span>`; }
+}
+/* ---------- MRI deck import (zips from mri_to_deck.py) ---------- */
+async function importMR(files){
+  let added = 0, decks = new Set();
+  try{
+    for(const [fi, f] of files.entries()){
+      progress('MR', fi / files.length, `Reading ${f.name}…`);
+      const src = await toSource([f]);
+      const man = src.find(e => base(e.path) === 'deck.json');
+      if(!man) throw new Error(`${f.name} has no deck.json. Make it with the mri_to_deck.py script.`);
+      const d = JSON.parse(await man.text());
+      if(d.format !== 'ofr-mr-1' || !Array.isArray(d.studies)) throw new Error(`${f.name} is not a deck this app understands.`);
+      const byPath = new Map(src.map(e => [e.path, e]));
+      const find = p => byPath.get(p) || src.find(e => e.path.endsWith('/' + p) || e.path === p);
+      const deck = String(d.deck || f.name.replace(/(-part\d+)?\.zip$/i, '')); decks.add(deck);
+      for(const [si, st] of d.studies.entries()){
+        const id = `mr:${deck}:${st.id}`;
+        const series = (st.series || []).map(s => ({name:String(s.name || 'Series'), n:s.slices.length, w:+s.w || 0, h:+s.h || 0, paths:s.slices}));
+        if(!series.length || series.some(s => !s.n)) continue;
+        const items = [];
+        for(const [k, s] of series.entries()) for(const [i, p] of s.paths.entries()){
+          const e = find(p); if(!e) throw new Error(`${f.name} is missing ${p}.`);
+          const b = await e.blob(); items.push([b.type ? b : new Blob([b], {type:mimeOf(p)}), `${id}|${k}|${i}`]);
+        }
+        await putMany('images', items);
+        const card = {id, img:id, kind:'mr', deck, task:d.task === 'labels' ? 'labels' : 'find', options:Array.isArray(d.options) ? d.options.map(String) : [],
+          credit:String(d.credit || ''), labels:(st.labels || []).map(String), abnormal:st.abnormal ?? !!(st.labels || []).length,
+          series:series.map(({paths, ...s}) => s),
+          boxes:(st.boxes || []).map(b => ({s:+b.s || 0, i:+b.i, x:+b.x, y:+b.y, w:+b.w, h:+b.h, l:String(b.l)})).filter(b => [b.i,b.x,b.y,b.w,b.h].every(Number.isFinite))};
+        await put('cards', card);
+        cards = cards.filter(c => c.id !== id); cards.push(card); added++;
+        progress('MR', (fi + (si + 1) / d.studies.length) / files.length, `${f.name}: ${si + 1} of ${d.studies.length} studies`);
+      }
+    }
+    progress('MR', 1, `Added ${added} stud${added === 1 ? 'y' : 'ies'} to ${[...decks].join(', ')}. Head to Study.`);
+  }catch(e){ $('logMR').innerHTML = `<span class="warn">${esc(e.message || e)}${added ? ` (${added} studies were added before this.)` : ''}</span>`; }
+  buildDeckSelect();
+}
+$('copyScript').onclick = async () => {
+  const t = $('convSrc').textContent.replace(/^\n/, ''), ta = $('scriptText');
+  ta.value = t;
+  try{ await navigator.clipboard.writeText(t); $('scriptLog').textContent = 'Copied. Paste it into a new file named mri_to_deck.py.'; }
+  catch(e){ ta.hidden = false; ta.style.minHeight = '240px'; ta.select(); $('scriptLog').textContent = 'Copying was blocked; select the script below and copy it.'; }
+};
+function wireDrop(zone, pick, input, fn){
+  pick.onclick = () => input.click();
+  input.onchange = () => { if(input.files.length) fn([...input.files]); input.value = ''; };
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+  zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('over'); if(e.dataTransfer.files.length) fn([...e.dataTransfer.files]); });
+}
+wireDrop($('dropFA'), $('pickFA'), $('fileFA'), importFA);
+wireDrop($('dropDX'), $('pickDX'), $('fileDX'), importDX);
+wireDrop($('dropMR'), $('pickMR'), $('fileMR'), importMR);
+
+/* ---------- routing ---------- */
+function route(){
+  let v = location.hash.slice(1);
+  if(!['study','decks','import'].includes(v)) v = cards.length ? 'study' : 'import';
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  document.querySelectorAll('nav a').forEach(a => a.dataset.v === v ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
+  if(v === 'study'){ done = 0; buildQueue(); }
+  if(v === 'decks') renderStats();
+}
+addEventListener('hashchange', route);
+load();
+}
+</script>
+</body>
+</html>
